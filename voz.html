@@ -196,7 +196,14 @@
       );
       return;
     }
+const politica = document.permissionsPolicy || document.featurePolicy;
 
+if (politica && !politica.allowsFeature('microphone')) {
+  actualizarEstado(
+    'PRUEBA: Chrome está bloqueando el permiso del micrófono dentro de esta ventana.'
+  );
+  return;
+}
     detenerReconocimiento();
 
     enviado = false;
