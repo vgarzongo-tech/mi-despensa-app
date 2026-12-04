@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6,7 +7,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#B9563D">
   <title>Mi Despensa | Asistente de voz</title>
-
   <style>
     :root {
       color-scheme: light;
@@ -16,24 +16,16 @@
       --muted: #817367;
       --border: #E8D9B9;
     }
-
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; }
     html, body {
       margin: 0;
       width: 100%;
       min-height: 100%;
       background: transparent;
       color: var(--ink);
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-family: system-ui, sans-serif;
     }
-
-    body {
-      padding: 8px;
-    }
-
+    body { padding: 8px; }
     main {
       width: 100%;
       padding: 18px;
@@ -42,29 +34,15 @@
       background: var(--cream);
       text-align: center;
     }
-
-    .mark {
-      font-size: 34px;
-    }
-
-    h1 {
-      margin: 5px 0;
-      font-size: 21px;
-    }
-
-    p {
-      color: var(--muted);
-      line-height: 1.45;
-      font-size: 14px;
-    }
-
+    .mark { font-size: 34px; }
+    h1 { margin: 5px 0; font-size: 21px; }
+    p { color: var(--muted); line-height: 1.45; font-size: 14px; }
     #estado {
       min-height: 42px;
       margin: 14px 0 8px;
       color: var(--ink);
       font-weight: 600;
     }
-
     button {
       display: block;
       width: 100%;
@@ -79,50 +57,25 @@
       font-weight: 700;
       cursor: pointer;
     }
-
     button.secondary {
       background: #EEE6DA;
       color: var(--ink);
     }
-
-    button:disabled {
-      opacity: .55;
-      cursor: wait;
-    }
-
-    .small {
-      margin-bottom: 0;
-      font-size: 11px;
-    }
+    button:disabled { opacity: .55; cursor: wait; }
+    .small { margin-bottom: 0; font-size: 11px; }
   </style>
 </head>
-
 <body>
   <main>
     <div class="mark">🎙️</div>
-
     <h1>Asistente de voz</h1>
-
-    <p>
-      Habla con naturalidad. Tu instrucción volverá
-      a Mi Despensa para que puedas revisarla.
-    </p>
-
+    <p>Habla con naturalidad. Tu instrucción volverá a Mi Despensa para que puedas revisarla.</p>
     <div id="estado" role="status" aria-live="polite">
       Pulsa el botón para comenzar.
     </div>
-
-    <button id="iniciar" type="button">
-      🎙 Iniciar micrófono
-    </button>
-
-    <button id="cancelar" class="secondary" type="button">
-      Cancelar
-    </button>
-
-    <p class="small">
-      El micrófono solo se activa cuando pulsas el botón.
-    </p>
+    <button id="iniciar" type="button">🎙 Iniciar micrófono</button>
+    <button id="cancelar" class="secondary" type="button">Cancelar</button>
+    <p class="small">El micrófono solo se activa cuando pulsas el botón.</p>
   </main>
 
 <script>
@@ -133,12 +86,9 @@
   const iniciar = document.getElementById('iniciar');
   const cancelar = document.getElementById('cancelar');
 
-  const API =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
+  const API = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   let reconocimiento = null;
-  let escuchando = false;
   let enviado = false;
 
   function actualizarEstado(texto) {
@@ -147,60 +97,60 @@
 
   function detenerReconocimiento() {
     if (reconocimiento) {
-      try {
-        reconocimiento.abort();
-      } catch (error) {}
-
+      const voz = reconocimiento;
       reconocimiento = null;
+      try { voz.abort(); } catch (error) {}
     }
-
-    escuchando = false;
     iniciar.disabled = false;
     iniciar.textContent = '🎙 Intentar de nuevo';
   }
 
   function devolver(datos) {
     if (enviado) return;
-
     enviado = true;
-    escuchando = false;
 
-    iniciar.disabled = false;
-    iniciar.textContent = '🎙 Intentar de nuevo';
+    const mensaje = {
+      tipo: 'MI_DESPENSA_TEXTO_VOZ',
+      ...datos
+    };
 
+    // Caso 1: el asistente está dentro del iframe de Mi Despensa.
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage(
-        {
-          tipo: 'MI_DESPENSA_TEXTO_VOZ',
-          ...datos
-        },
-        '*'
-      );
-
+      window.parent.postMessage(mensaje, 'https://script.google.com');
       actualizarEstado(
         datos.texto
           ? '¡Listo! Revisa tu instrucción en Mi Despensa.'
-          : 'No se pudo completar el reconocimiento. Inténtalo otra vez.'
-      );
-    } else {
-      actualizarEstado(
-        'Abre el asistente desde Mi Despensa para continuar.'
-      );
-    }
-  }
-
-  function iniciarReconocimiento() {
-    if (!API) {
-      actualizarEstado(
-        'Este navegador no ofrece reconocimiento de voz. Prueba con Chrome actualizado.'
+          : 'No se pudo completar el reconocimiento.'
       );
       return;
     }
 
-    detenerReconocimiento();
+    // Caso 2: el asistente se abrió en otra pestaña.
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage(mensaje, '*');
+      actualizarEstado(
+        datos.texto
+          ? '¡Instrucción enviada! Volviendo a Mi Despensa...'
+          : 'No se pudo reconocer la voz. Vuelve a intentarlo.'
+      );
 
+      setTimeout(() => window.close(), 700);
+      return;
+    }
+
+    actualizarEstado(
+      'No encuentro la pestaña de Mi Despensa. Vuelve a abrir el asistente desde la aplicación.'
+    );
+  }
+
+  function iniciarReconocimiento() {
+    if (!API) {
+      actualizarEstado('Este navegador no ofrece reconocimiento de voz. Prueba con Chrome actualizado.');
+      return;
+    }
+
+    detenerReconocimiento();
     enviado = false;
-    escuchando = true;
 
     const voz = new API();
     reconocimiento = voz;
@@ -212,25 +162,16 @@
 
     iniciar.disabled = true;
     iniciar.textContent = '🎙 Escuchando...';
-
     actualizarEstado('Te escucho. Habla ahora.');
 
     voz.onresult = event => {
-      const resultado =
-        event.results &&
-        event.results[0] &&
-        event.results[0][0];
-
-      const texto = resultado
-        ? String(resultado.transcript || '').trim()
-        : '';
+      const resultado = event.results?.[0]?.[0];
+      const texto = resultado ? String(resultado.transcript || '').trim() : '';
 
       if (texto) {
         devolver({ texto });
       } else {
-        actualizarEstado(
-          'No alcancé a entender. Inténtalo otra vez.'
-        );
+        actualizarEstado('No alcancé a entender. Inténtalo otra vez.');
         detenerReconocimiento();
       }
     };
@@ -244,30 +185,18 @@
         'network': 'Hubo un problema de conexión.'
       };
 
-      const mensaje =
-        errores[event.error] ||
-        'Error de reconocimiento: ' + event.error;
-
-      actualizarEstado(mensaje);
-
-      devolver({
-        error: event.error || 'Error de reconocimiento'
-      });
+      actualizarEstado(errores[event.error] || 'Error de reconocimiento: ' + event.error);
+      devolver({ error: event.error || 'Error de reconocimiento' });
     };
 
     voz.onend = () => {
       if (reconocimiento !== voz) return;
-
       reconocimiento = null;
-      escuchando = false;
 
       if (!enviado) {
         iniciar.disabled = false;
         iniciar.textContent = '🎙 Intentar de nuevo';
-
-        actualizarEstado(
-          'No detecté ninguna frase. Puedes intentarlo otra vez.'
-        );
+        actualizarEstado('No detecté ninguna frase. Puedes intentarlo otra vez.');
       }
     };
 
@@ -275,15 +204,9 @@
       voz.start();
     } catch (error) {
       reconocimiento = null;
-      escuchando = false;
-
       iniciar.disabled = false;
       iniciar.textContent = '🎙 Intentar de nuevo';
-
-      actualizarEstado(
-        'No se pudo iniciar el micrófono: ' +
-        (error.message || error.name)
-      );
+      actualizarEstado('No se pudo iniciar el micrófono: ' + (error.message || error.name));
     }
   }
 
@@ -297,27 +220,27 @@
         { tipo: 'MI_DESPENSA_CERRAR_VOZ' },
         '*'
       );
+    } else if (window.opener && !window.opener.closed) {
+      window.close();
+    } else {
+      actualizarEstado('Puedes cerrar esta pestaña y volver a Mi Despensa.');
     }
   });
 
-  // Recibe la orden de detener el micrófono desde Mi Despensa.
   window.addEventListener('message', event => {
     if (
-      !window.parent ||
-      event.source !== window.parent
-    ) return;
-
-    if (
-      event.data &&
-      event.data.tipo === 'MI_DESPENSA_DETENER_VOZ'
+      window.parent &&
+      window.parent !== window &&
+      event.source === window.parent &&
+      event.data?.tipo === 'MI_DESPENSA_DETENER_VOZ'
     ) {
       detenerReconocimiento();
       actualizarEstado('Micrófono detenido.');
     }
   });
-
 })();
 </script>
 </body>
 </html>
+
 
