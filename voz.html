@@ -39,18 +39,29 @@
   let reconocimiento = null;
   let enviado = false;
 
-  function devolver(datos) {
-    if (enviado) return;
-    enviado = true;
-    if (window.opener && !window.opener.closed) {
-      window.opener.postMessage({ tipo: 'MI_DESPENSA_TEXTO_VOZ', ...datos }, '*');
-      estado.textContent = datos.texto ? '¡Listo! Regresando a Mi Despensa…' : 'No se pudo completar el reconocimiento. Regresa a Mi Despensa e inténtalo otra vez.';
-      iniciar.disabled = true;
-      if (datos.texto) setTimeout(() => window.close(), 700);
-    } else {
-      estado.textContent = 'No encuentro la ventana de Mi Despensa. Cierra esta página y vuelve a abrir el asistente desde la app.';
-    }
+
+function devolver(datos) {
+  if (enviado) return;
+  enviado = true;
+
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage(
+      { tipo: 'MI_DESPENSA_TEXTO_VOZ', ...datos },
+      '*'
+    );
+
+    estado.textContent = datos.texto
+      ? '¡Listo! Revisa tu instrucción en Mi Despensa.'
+      : 'No se pudo completar el reconocimiento. Inténtalo otra vez.';
+
+    iniciar.disabled = false;
+  } else {
+    estado.textContent =
+      'Abre el asistente desde Mi Despensa para continuar.';
+    iniciar.disabled = false;
   }
+}
+
 
   iniciar.addEventListener('click', () => {
     if (!API) {
@@ -87,11 +98,20 @@
     }
   });
 
-  cancelar.addEventListener('click', () => {
-    try { if (reconocimiento) reconocimiento.stop(); } catch (e) {}
-    window.close();
-  });
-})();
+ 
+cancelar.addEventListener('click', () => {
+  try {
+    if (reconocimiento) reconocimiento.stop();
+  } catch (e) {}
+
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage(
+      { tipo: 'MI_DESPENSA_CERRAR_VOZ' },
+      '*'
+    );
+  }
+});
+
 </script>
 </body>
 </html>
