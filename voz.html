@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#B9563D">
+  <title>Mi Despensa | Asistente de voz</title>
+  <style>
+    :root { color-scheme: light; --terracotta:#B9563D; --cream:#F8F3E9; --ink:#342D28; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:22px; background:var(--cream); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { width:min(100%,420px); padding:28px 22px; border:1px solid #e6d9c9; border-radius:22px; background:#fffdf8; box-shadow:0 12px 35px #5b3b2418; text-align:center; }
+    .mark { font-size:42px; }
+    h1 { margin:8px 0; font-size:25px; }
+    p { line-height:1.5; color:#75685e; }
+    button { width:100%; border:0; border-radius:14px; padding:15px 18px; margin-top:12px; background:var(--terracotta); color:white; font-size:16px; font-weight:700; cursor:pointer; }
+    button.secondary { background:#eee6da; color:var(--ink); }
+    button:disabled { opacity:.55; cursor:wait; }
+    #estado { min-height:48px; margin:18px 0 4px; font-weight:600; color:var(--ink); }
+    .small { font-size:12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark">🎙️</div>
+    <h1>Asistente de voz</h1>
+    <p>Habla con naturalidad. Tu instrucción volverá a Mi Despensa para que puedas revisarla antes de confirmar.</p>
+    <div id="estado" role="status" aria-live="polite">Pulsa el botón para comenzar.</div>
+    <button id="iniciar" type="button">Iniciar micrófono</button>
+    <button id="cancelar" class="secondary" type="button">Cancelar</button>
+    <p class="small">El micrófono solo se activa cuando pulsas el botón.</p>
+  </main>
+<script>
+(() => {
+  const estado = document.getElementById('estado');
+  const iniciar = document.getElementById('iniciar');
+  const cancelar = document.getElementById('cancelar');
+  const API = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let reconocimiento = null;
+  let enviado = false;
+
+  function devolver(datos) {
+    if (enviado) return;
+    enviado = true;
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage({ tipo: 'MI_DESPENSA_TEXTO_VOZ', ...datos }, '*');
+      estado.textContent = datos.texto ? '¡Listo! Regresando a Mi Despensa…' : 'No se pudo completar el reconocimiento. Regresa a Mi Despensa e inténtalo otra vez.';
+      iniciar.disabled = true;
+      if (datos.texto) setTimeout(() => window.close(), 700);
+    } else {
+      estado.textContent = 'No encuentro la ventana de Mi Despensa. Cierra esta página y vuelve a abrir el asistente desde la app.';
+    }
+  }
+
+  iniciar.addEventListener('click', () => {
+    if (!API) {
+      estado.textContent = 'Este Chrome no ofrece reconocimiento de voz. Actualiza Chrome o prueba otro navegador compatible.';
+      return;
+    }
+    enviado = false;
+    iniciar.disabled = true;
+    estado.textContent = 'Escuchando… habla ahora.';
+    reconocimiento = new API();
+    reconocimiento.lang = 'es-CO';
+    reconocimiento.interimResults = false;
+    reconocimiento.maxAlternatives = 1;
+    reconocimiento.onresult = event => {
+      const texto = event.results && event.results[0] && event.results[0][0] ? event.results[0][0].transcript : '';
+      if (texto.trim()) devolver({ texto: texto.trim() });
+      else { estado.textContent = 'No alcancé a entender. Inténtalo otra vez.'; iniciar.disabled = false; }
+    };
+    reconocimiento.onerror = event => {
+      estado.textContent = 'Error de reconocimiento: ' + event.error + '. Puedes volver a intentarlo.';
+      iniciar.disabled = false;
+      devolver({ error: event.error || 'No se pudo reconocer la voz' });
+    };
+    reconocimiento.onend = () => {
+      if (!enviado) {
+        estado.textContent = 'No se detectó ninguna frase. Pulsa el botón para intentarlo otra vez.';
+        iniciar.disabled = false;
+      }
+    };
+    try { reconocimiento.start(); }
+    catch (error) {
+      estado.textContent = 'No se pudo iniciar el micrófono: ' + (error.message || error.name);
+      iniciar.disabled = false;
+    }
+  });
+
+  cancelar.addEventListener('click', () => {
+    try { if (reconocimiento) reconocimiento.stop(); } catch (e) {}
+    window.close();
+  });
+})();
+</script>
+</body>
+</html>
